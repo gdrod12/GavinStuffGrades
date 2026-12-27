@@ -1,0 +1,37 @@
+Package: GavinStuffGrades
+Title: Honest Pitch Quality Grades from Statcast
+Version: 0.1.0
+Authors@R: person("Gavin", "Rodriguez", role = c("aut", "cre"),
+    email = "gdrod12@users.noreply.github.com")
+Description: Grades every MLB pitch with two XGBoost pitch models: a
+    no-location "stuff" model (the honest counterpart to Stuff+) and a full
+    "pitching" model (the counterpart to Pitching+). The base is one table of
+    pitch-by-pitch grades, which can be condensed to any grouping (pitcher,
+    pitcher and pitch type, team) and any timeframe (season, month, game, a
+    date range, or rolling windows). Grades for 2020-2026 come from models that
+    never saw the pitcher being graded; new pitches are graded by frozen models
+    trained on earlier seasons, and can be downloaded and graded daily.
+License: MIT + file LICENSE
+URL: https://github.com/gdrod12/GavinStuffGrades
+BugReports: https://github.com/gdrod12/GavinStuffGrades/issues
+Encoding: UTF-8
+Depends: R (>= 4.1)
+Imports:
+    curl,
+    dplyr (>= 1.1.0),
+    jsonlite,
+    purrr,
+    readr,
+    rlang,
+    stats,
+    stringr,
+    tibble,
+    tidyr,
+    tools,
+    utils,
+    xgboost (>= 3.0.0)
+Suggests:
+    testthat (>= 3.0.0)
+Config/testthat/edition: 3
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 7.3.1

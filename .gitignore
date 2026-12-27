@@ -1,0 +1,9 @@
+.Rproj.user
+.Rhistory
+.RData
+.Ruserdata
+.DS_Store
+# Your data home if you keep it inside the repo: Statcast, the pitch table,
+# and anything from FanGraphs never go on GitHub
+local_data/
+*.csv

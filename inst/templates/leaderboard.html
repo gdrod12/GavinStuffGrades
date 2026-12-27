@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>GavinStuffGrades leaderboard</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1726);--ink:light-dark(#10223a,#e8eef6);--mute:light-dark(#55667d,#9fb0c6);--sky:light-dark(#4fb3e8,#1d5f8a);--zone:light-dark(#eef6fc,#122338);--line:light-dark(#d5e2ee,#24384f);--or:#ff7a1a;--good:light-dark(#d9480f,#ff8a4c);--bad:light-dark(#1c64c4,#6aa7ff)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}
+h1{font:700 clamp(28px,4vw,40px)/1.1 Outfit,Inter,sans-serif;margin:0 0 6px}
+.band{padding:22px max(4vw,16px)}
+.top{background:var(--sky);color:light-dark(#0b1726,#f1f6fb)}
+.top p{margin:0;max-width:95ch;font-size:15px}
+.controls{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:end;padding:14px max(4vw,16px);background:var(--zone);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:3}
+label{display:grid;gap:3px;font-size:13px;color:var(--mute);font-weight:600}
+input,select{font:16px Inter,sans-serif;min-height:40px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+input[type=search]{width:min(240px,70vw)}input[type=number]{width:90px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px}
+.tabs button,.pager button{font:600 14px Inter,sans-serif;min-height:40px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,input:focus-visible,select:focus-visible,th:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.wrap{overflow-x:auto;padding:0 max(4vw,16px)}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;margin:10px 0}
+th,td{padding:6px 9px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font:600 12.5px/1.2 Inter,sans-serif;color:var(--mute);cursor:pointer;user-select:none;vertical-align:bottom;white-space:normal;min-width:62px}
+th:hover{color:var(--ink)}th[aria-sort=ascending]::after{content:" ▲";font-size:10px}th[aria-sort=descending]::after{content:" ▼";font-size:10px}
+th.l,td.l{text-align:left}
+th.g{border-top:3px solid var(--line)}th.ours{border-top-color:var(--or)}th.fg{border-top-color:var(--ink)}th.res{border-top-color:var(--sky)}
+td.name{font-weight:600}
+.foot{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:6px max(4vw,16px) 30px;color:var(--mute);font-size:14px}
+.pager{display:flex;gap:6px}
+.key{font-size:13px;color:var(--mute);padding:8px max(4vw,16px) 0;max-width:150ch}
+.key b{font-weight:600;color:var(--ink)}
+tbody tr.click{cursor:pointer}tbody tr.click:hover td{box-shadow:inset 0 0 0 999px light-dark(#0001,#fff1)}
+tbody tr.click:focus-visible{outline:2px solid var(--or);outline-offset:-2px}
+.drawer{position:fixed;inset:0;z-index:10;display:flex;justify-content:flex-end;background:#0007}
+.drawer[hidden]{display:none!important}
+.panel{background:var(--bg);width:min(1100px,100%);height:100%;overflow:auto;box-shadow:-10px 0 30px #0005;display:flex;flex-direction:column}
+.panel header{padding:18px 22px 10px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:2}
+.panel h2{font:700 24px/1.15 Outfit,Inter,sans-serif;margin:0 0 4px}
+.panel .sub{color:var(--mute);font-size:14px;margin:0}
+.panel .close{position:absolute;right:16px;top:14px;font:600 14px Inter,sans-serif;min-height:40px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.panel .wrap{padding:0 22px}
+.panel .foot{padding:6px 22px 30px}
+a.vid,button.vid{font:600 13px Inter,sans-serif;padding:5px 10px;border-radius:99px;border:1px solid var(--line);background:var(--zone);color:var(--ink);cursor:pointer;text-decoration:none;white-space:nowrap}
+a.vid:hover,button.vid:hover{border-color:var(--or)}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0;max-width:110ch}
+@media(max-width:600px){th,td{padding:5px 6px;font-size:13px}}
+</style>
+</head>
+<body>
+<header class="band top">
+<h1>GavinStuffGrades</h1>
+<p id="about">Honest pitch grades from two XGBoost models.</p>
+</header>
+
+<div class="controls">
+<label>Split by<select id="split"><option value="pitcher">Whole pitcher</option><option value="pitch">By pitch</option><option value="team">By team</option></select></label>
+<label id="ptwrap" hidden>Pitch<select id="pt"><option value="">All pitches</option></select></label>
+<label id="perwrap">Period<select id="per"><option value="">All</option></select></label>
+<label>Search<input type="search" id="q" placeholder="e.g. Skenes"></label>
+<label id="ipwrap">Min IP<input type="number" id="minip" value="0" min="0" step="10"></label>
+<label>Min pitches<input type="number" id="minp" value="0" min="0" step="25"></label>
+<div style="display:grid;gap:3px"><span style="font-size:13px;color:var(--mute);font-weight:600">Columns</span>
+<div class="tabs" id="tabs">
+<button data-v="overview" aria-pressed="true">Overview</button>
+<button data-v="stuff">Stuff model pieces</button>
+<button data-v="pitching">Pitching model pieces</button>
+<button data-v="fg">FanGraphs &amp; PitchingBot</button>
+<button data-v="res">Results</button>
+<button data-v="all">Everything</button>
+</div></div>
+</div>
+
+<p class="key" id="key"></p>
+<div class="wrap"><table id="t"><thead></thead><tbody></tbody></table></div>
+<div class="foot"><span id="count"></span><div class="pager"><button id="prev">Previous</button><button id="next">Next</button></div><span id="page"></span></div>
+
+<div class="drawer" id="drawer" hidden><div class="panel" role="dialog" aria-modal="true" aria-labelledby="dtitle">
+<header><button class="close" id="dclose">Close</button><h2 id="dtitle"></h2><p class="sub" id="dsub"></p>
+<p class="note">Every pitch behind this row. A single pitch's grade: 100 = the average pitch of that type that season, 10 points = one standard deviation of single pitches. <b>Savant</b> opens the pitch's video on Baseball Savant (or that game's pitch-by-pitch page if the video can't be found).</p>
+<div class="controls" style="position:static;padding:10px 0 0;background:none;border:0"><label>Pitch<select id="dpt"><option value="">All pitches</option></select></label></div></header>
+<div class="wrap"><table id="dt"><thead></thead><tbody></tbody></table></div>
+<div class="foot"><span id="dcount"></span><div class="pager"><button id="dprev">Previous</button><button id="dnext">Next</button></div><span id="dpage"></span></div>
+</div></div>
+
+<script>
+{
+const DATA=/*DATA*/null;
+const INFO=/*INFO*/null;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// Data arrives column by column (smaller file): turn each split into rows
+const toRows=cols=>{ if(!cols)return []; const ks=Object.keys(cols), n=ks.length?cols[ks[0]].length:0;
+  return Array.from({length:n},(_,i)=>Object.fromEntries(ks.map(k=>[k,cols[k][i]]))); };
+const ROWS={pitcher:toRows(DATA.pitcher),pitch:toRows(DATA.pitch),team:toRows(DATA.team)};
+const PITCH_NAMES={FA:'Four-seam',SI:'Sinker',FC:'Cutter',SL:'Slider',CU:'Curveball',KC:'Knuckle curve',CH:'Changeup',FS:'Splitter',FO:'Forkball'};
+
+// key: [header, group, direction (1 higher is better, -1 lower is better, 0 no color), format]
+const C={
+  period:['Period','id',0,'text'], name:['Pitcher','id',0,'text'], team:['Team','id',0,'text'], pitch_type:['Pitch','id',0,'pitch'],
+  pitches:['Pitches','res',0,'int'], usage:['Usage %','res',0,'d1'], ip:['IP','res',0,'d1'],
+  stuff_grade:['Stuff (no-location)','ours',1,'int'], pitching_grade:['Pitching (full)','ours',1,'int'],
+  stuff_grade_mix:['Stuff, mix-adjusted','ours',1,'int'], pitching_grade_mix:['Pitching, mix-adjusted','ours',1,'int'],
+  stuff_runs:['Stuff: expected runs saved /100','ours',1,'d2'], pitching_runs:['Pitching: expected runs saved /100','ours',1,'d2'],
+  stuff_x_swing:['Stuff: x swing %','ours',0,'pct'], stuff_x_called_strike:['Stuff: x called strike %','ours',1,'pct'], stuff_x_whiff:['Stuff: x whiff %','ours',1,'pct'], stuff_x_in_play:['Stuff: x in play %','ours',-1,'pct'], stuff_x_xwoba:['Stuff: x xwOBA on contact','ours',-1,'d3'],
+  pitching_x_swing:['Pitching: x swing %','ours',0,'pct'], pitching_x_called_strike:['Pitching: x called strike %','ours',1,'pct'], pitching_x_whiff:['Pitching: x whiff %','ours',1,'pct'], pitching_x_in_play:['Pitching: x in play %','ours',-1,'pct'], pitching_x_xwoba:['Pitching: x xwOBA on contact','ours',-1,'d3'],
+  fg_stuff_plus:['Stuff+','fg',1,'int'], fg_location_plus:['Location+','fg',1,'int'], fg_pitching_plus:['Pitching+','fg',1,'int'],
+  bot_stf:['botStf','fg',1,'int'], bot_cmd:['botCmd','fg',1,'int'], bot_ovr:['botOvr','fg',1,'int'],
+  actual_runs:['Actual runs saved /100','res',1,'d2'], swing_rate:['Swing %','res',0,'pct'], called_strike_rate:['Called strike %','res',1,'pct'], whiff_rate:['Whiff %','res',1,'pct'], in_play_rate:['In play %','res',-1,'pct'], xwoba_on_contact:['xwOBA on contact','res',-1,'d3'],
+  era_minus:['ERA-','res',-1,'int'], fip_minus:['FIP-','res',-1,'int'], xfip_minus:['xFIP-','res',-1,'int'], k_pct:['K%','res',1,'d1'], bb_pct:['BB%','res',-1,'d1']
+};
+const ID=['period','name','team','pitch_type','usage','pitches'];
+const V={
+  overview:[...ID,'ip','stuff_grade','fg_stuff_plus','bot_stf','pitching_grade','fg_pitching_plus','bot_ovr','actual_runs','era_minus'],
+  stuff:[...ID,'stuff_grade','stuff_grade_mix','stuff_runs','stuff_x_swing','stuff_x_called_strike','stuff_x_whiff','stuff_x_in_play','stuff_x_xwoba','fg_stuff_plus'],
+  pitching:[...ID,'pitching_grade','pitching_grade_mix','pitching_runs','pitching_x_swing','pitching_x_called_strike','pitching_x_whiff','pitching_x_in_play','pitching_x_xwoba','fg_pitching_plus'],
+  fg:[...ID,'ip','stuff_grade','fg_stuff_plus','bot_stf','fg_location_plus','bot_cmd','pitching_grade','fg_pitching_plus','bot_ovr'],
+  res:[...ID,'ip','actual_runs','swing_rate','called_strike_rate','whiff_rate','in_play_rate','xwoba_on_contact','era_minus','fip_minus','xfip_minus','k_pct','bb_pct','stuff_grade','pitching_grade'],
+  all:Object.keys(C)
+};
+const $=id=>document.getElementById(id);
+let CUR=[]; let split='pitcher', view='overview', sortKey='stuff_grade', dir=-1, page=0; const PER=50;
+const data=()=>ROWS[split];
+const present=k=>data().some(r=>r[k]!=null&&r[k]!=='');
+const multiPeriod=()=>new Set(data().map(r=>r.period)).size>1;
+function cols(){ return V[view].filter(k=>{
+  if(k==='name'&&split==='team')return false; if(k==='period'&&!multiPeriod())return false;
+  return present(k);}); }
+const label=k=>split==='team'&&k==='team'?'Team':C[k][0];
+
+if(INFO){$('about').textContent=INFO.about;}
+const MINP=INFO?.min_pitches||{pitcher:0,pitch:0,team:0};
+$('minp').value=MINP.pitcher;
+function fillPeriods(){ const sel=$('per'), cur=sel.value; sel.innerHTML='<option value="">All</option>';
+  [...new Set(data().map(r=>r.period))].sort().reverse().forEach(p=>sel.insertAdjacentHTML('beforeend',`<option>${esc(p)}</option>`));
+  sel.value=[...sel.options].some(o=>o.value===cur)?cur:''; $('perwrap').hidden=!multiPeriod(); }
+Object.keys(PITCH_NAMES).filter(p=>ROWS.pitch.some(r=>r.pitch_type===p)).forEach(p=>$('pt').insertAdjacentHTML('beforeend',`<option value="${p}">${PITCH_NAMES[p]}</option>`));
+if(!ROWS.pitch.length)$('split').querySelector('[value=pitch]').disabled=true;
+if(!ROWS.team.length)$('split').querySelector('[value=team]').disabled=true;
+
+// Colors: each column against its own spread (by pitch: the same pitch type only)
+function stats(pool){ const out={}; Object.keys(C).forEach(k=>{ if(!C[k][2])return;
+  const v=pool.map(r=>r[k]).filter(x=>x!=null); if(v.length<10)return;
+  const m=v.reduce((a,b)=>a+b,0)/v.length, sd=Math.sqrt(v.reduce((a,b)=>a+(b-m)**2,0)/v.length)||1;
+  out[k]={m,sd,d:C[k][2]}; }); return out; }
+const STAT={pitcher:stats(ROWS.pitcher.filter(r=>r.pitches>=MINP.pitcher)),team:stats(ROWS.team),pitch:{}};
+Object.keys(PITCH_NAMES).forEach(p=>{STAT.pitch[p]=stats(ROWS.pitch.filter(r=>r.pitch_type===p&&r.pitches>=MINP.pitch));});
+function tint(k,v,row){ const s=split==='pitch'?(STAT.pitch[row.pitch_type]||{})[k]:STAT[split][k]; if(v==null||!s)return '';
+  let z=(v-s.m)/s.sd*s.d; z=Math.max(-2,Math.min(2,z)); const a=Math.abs(z)/2*0.5; if(a<0.04)return '';
+  return `background:color-mix(in srgb, ${z>0?'var(--good)':'var(--bad)'} ${Math.round(a*100)}%, transparent)`; }
+function fmt(k,v){ if(v==null)return '–'; const f=C[k][3];
+  if(f==='pitch')return PITCH_NAMES[v]||v; if(f==='pct')return (100*v).toFixed(1); if(f==='d1')return (+v).toFixed(1);
+  if(f==='d2')return (+v).toFixed(2); if(f==='d3')return (+v).toFixed(3); return String(v); }
+
+function keyText(){
+  const base=`Grades are on a 100 scale against the full season (100 = average, 10 points = one standard deviation), so a short window reads like a season grade, just noisier. <b>Stuff</b> is the no-location model (vs. Stuff+), <b>Pitching</b> the full model (vs. Pitching+). ${INFO?.source||''} Colors compare each value with the rest of its column: orange = better than typical, blue = worse. Click a column to sort${INFO?.pitch_base?', or a row to see every pitch behind it, with a video link for each':''}.`;
+  $('key').innerHTML=split==='pitch'
+    ?`<b>By pitch:</b> each pitch is graded against pitches of the same type (100 = an average slider, for sliders), and colored against that type only. Pitch types are grouped the way FanGraphs groups them. ${base}`
+    :split==='team'?`<b>By team:</b> every pitch a team's staff threw. ${base}`:base;
+}
+function rows(){
+  const q=$('q').value.trim().toLowerCase(), per=$('per').value, mi=+$('minip').value||0, mp=+$('minp').value||0, pt=split==='pitch'?$('pt').value:'';
+  const hasIP=present('ip');
+  let r=data().filter(x=>(!q||String(split==='team'?x.team:x.name||'').toLowerCase().includes(q))&&(!per||x.period===per)
+    &&(!hasIP||!mi||(x.ip??0)>=mi)&&((x.pitches??0)>=mp)&&(!pt||x.pitch_type===pt));
+  const text=['text','pitch'].includes(C[sortKey][3]);
+  r.sort((a,b)=>{const x=a[sortKey],y=b[sortKey]; if(x==null&&y==null)return 0;if(x==null)return 1;if(y==null)return -1;
+    return (text?String(x).localeCompare(String(y)):x-y)*dir;});
+  return r;
+}
+function draw(){
+  const cs=cols(), r=rows(), pages=Math.max(1,Math.ceil(r.length/PER)); page=Math.min(page,pages-1);
+  $('ipwrap').hidden=!present('ip');
+  $('t').tHead.innerHTML='<tr>'+cs.map(k=>`<th tabindex="0" data-k="${k}" class="g ${C[k][1]} ${['text','pitch'].includes(C[k][3])?'l':''}" ${k===sortKey?`aria-sort="${dir>0?'ascending':'descending'}"`:''}>${esc(label(k))}</th>`).join('')+'</tr>';
+  CUR=r.slice(page*PER,(page+1)*PER); const click=canDrill();
+  $('t').tBodies[0].innerHTML=CUR.map((x,i)=>(click?`<tr class="click" tabindex="0" data-i="${i}" title="See every pitch">`:'<tr>')+cs.map(k=>{const v=x[k], txt=['text','pitch'].includes(C[k][3]);
+    return `<td class="${txt?'l':''} ${k==='name'||(split==='team'&&k==='team')?'name':''}" style="${tint(k,v,x)}">${esc(fmt(k,v))}</td>`;}).join('')+'</tr>').join('');
+  $('count').textContent=`${r.length.toLocaleString()} rows`;
+  $('page').textContent=`Page ${page+1} of ${pages}`; $('prev').disabled=page===0; $('next').disabled=page>=pages-1;
+}
+// ---- Drill-down: every pitch behind a row ------------------------------------
+const PB=INFO?.pitch_base; const canDrill=()=>PB&&split!=='team';
+const RESULT={called_strike:'Called strike',ball:'Ball',blocked_ball:'Ball (blocked)',swinging_strike:'Whiff',swinging_strike_blocked:'Whiff (blocked)',foul:'Foul',foul_tip:'Foul tip',hit_into_play:'In play',hit_by_pitch:'Hit by pitch',foul_bunt:'Foul bunt',missed_bunt:'Missed bunt'};
+const STAT_NAMES={FF:'Four-seam',SI:'Sinker',FC:'Cutter',SL:'Slider',ST:'Sweeper',SV:'Slurve',CU:'Curveball',KC:'Knuckle curve',CS:'Slow curve',CH:'Changeup',FS:'Splitter',FO:'Forkball',SC:'Screwball'};
+const DC={d:['Date',0,'text'],pt:['Pitch',0,'text'],v:['Velo',0,'d1'],cnt:['Count',0,'text'],r:['Result',0,'text'],sg:['Stuff grade',1,'int'],pg:['Pitching grade',1,'int'],w:['Stuff: x whiff %',1,'d1'],rv:['Runs saved (actual)',1,'d3'],vid:['Video',0,'vid']};
+let D=[], dsort='sg', ddir=-1, dpage=0; const DPER=100;
+window.GSG_PITCHES=window.GSG_PITCHES||{};
+function loadSeason(season,pitcher){ const key=season+'_'+pitcher;
+  if(window.GSG_PITCHES[key])return Promise.resolve(window.GSG_PITCHES[key]);
+  return new Promise(res=>{const s=document.createElement('script'); s.src=`${PB}/${season}/${pitcher}.js`;
+    s.onload=()=>res(window.GSG_PITCHES[key]||null); s.onerror=()=>res(null); document.head.appendChild(s);}); }
+const monday=d=>{const x=new Date(d+'T12:00:00Z'); const k=(x.getUTCDay()+6)%7; x.setUTCDate(x.getUTCDate()-k); return x.toISOString().slice(0,10);};
+function periodOf(p){ const per=INFO.period; return per==='season'?p.d.slice(0,4):per==='month'?p.d.slice(0,7):per==='week'?monday(p.d):per==='game'?p.d+' '+p.g:'all'; }
+async function openDetail(row){
+  if(!canDrill()||row.pitcher==null)return;
+  const y0=+String(row.first_date||row.season).slice(0,4), y1=+String(row.last_date||row.season).slice(0,4);
+  $('dtitle').textContent=row.name+(row.pitch_type?' · '+(PITCH_NAMES[row.pitch_type]||row.pitch_type):'');
+  $('dsub').textContent='Loading pitches...'; $('drawer').hidden=false; $('dclose').focus();
+  const out=[];
+  for(let y=y0;y<=y1;y++){ const c=await loadSeason(y,row.pitcher); if(!c)continue;
+    const n=c.d.length; for(let i=0;i<n;i++){ const p={}; for(const k in c)p[k]=c[k][i]; out.push(p);} }
+  if(!out.length){$('dsub').textContent='No pitch file for this pitcher. Rebuild the page with build_leaderboard() to make them.';$('dt').tHead.innerHTML='';$('dt').tBodies[0].innerHTML='';return;}
+  D=out.filter(p=>(!row.first_date||p.d>=row.first_date)&&(!row.last_date||p.d<=row.last_date)&&(INFO.period==='all'||periodOf(p)===row.period)&&(!row.pitch_type||p.fg===row.pitch_type))
+       .map(p=>({...p,cnt:p.b+'-'+p.s}));
+  const types=[...new Set(D.map(p=>p.pt))]; $('dpt').innerHTML='<option value="">All pitches</option>'+types.map(t=>`<option value="${esc(t)}">${esc(STAT_NAMES[t]||t)}</option>`).join('');
+  $('dpt').closest('label').hidden=types.length<2;
+  $('dsub').textContent=`${row.period&&row.period!=='all'?row.period+' · ':''}${row.team||''} · ${D.length.toLocaleString()} pitches`;
+  dsort='sg'; ddir=-1; dpage=0; drawDetail();
+}
+function drows(){ const t=$('dpt').value; const r=D.filter(p=>!t||p.pt===t); const text=DC[dsort][2]==='text';
+  r.sort((a,b)=>{const x=a[dsort],y=b[dsort]; if(x==null&&y==null)return 0;if(x==null)return 1;if(y==null)return -1; return (text?String(x).localeCompare(String(y)):x-y)*ddir;}); return r; }
+const dstat={};
+function dtint(k,v){ if(v==null||!DC[k][1])return ''; if(!dstat[k]){const vals=D.map(p=>p[k]).filter(x=>x!=null), m=vals.reduce((a,b)=>a+b,0)/(vals.length||1);
+    dstat[k]={m,sd:Math.sqrt(vals.reduce((a,b)=>a+(b-m)**2,0)/(vals.length||1))||1};}
+  if(k==='sg'||k==='pg'){dstat[k]={m:100,sd:10};}
+  let z=(v-dstat[k].m)/dstat[k].sd; z=Math.max(-2,Math.min(2,z)); const a=Math.abs(z)/2*0.5; if(a<0.04)return '';
+  return `background:color-mix(in srgb, ${z>0?'var(--good)':'var(--bad)'} ${Math.round(a*100)}%, transparent)`; }
+function dfmt(k,p){ const v=p[k]; if(k==='vid')return `<button class="vid" data-g="${p.g}" data-ab="${p.ab}" data-pn="${p.pn}">Savant ↗</button>`;
+  if(v==null)return '–'; if(k==='pt')return esc(STAT_NAMES[v]||v); if(k==='r')return esc(RESULT[v]||v.replace(/_/g,' '));
+  const f=DC[k][2]; return f==='d1'?(+v).toFixed(1):f==='d3'?(+v).toFixed(3):esc(String(v)); }
+function drawDetail(){
+  for(const k in dstat)delete dstat[k];
+  const ks=Object.keys(DC), r=drows(), pages=Math.max(1,Math.ceil(r.length/DPER)); dpage=Math.min(dpage,pages-1);
+  $('dt').tHead.innerHTML='<tr>'+ks.map(k=>`<th tabindex="0" data-k="${k}" class="${DC[k][2]==='text'?'l':''}" ${k===dsort?`aria-sort="${ddir>0?'ascending':'descending'}"`:''}>${DC[k][0]}</th>`).join('')+'</tr>';
+  $('dt').tBodies[0].innerHTML=r.slice(dpage*DPER,(dpage+1)*DPER).map(p=>'<tr>'+ks.map(k=>`<td class="${DC[k][2]==='text'?'l':''}" style="${dtint(k,p[k])}">${dfmt(k,p)}</td>`).join('')+'</tr>').join('');
+  $('dcount').textContent=`${r.length.toLocaleString()} pitches`; $('dpage').textContent=`Page ${dpage+1} of ${pages}`;
+  $('dprev').disabled=dpage===0; $('dnext').disabled=dpage>=pages-1;
+}
+$('dt').tHead.addEventListener('click',e=>{const th=e.target.closest('th');if(!th)return;const k=th.dataset.k; if(k==='vid')return;
+  if(k===dsort)ddir=-ddir;else{dsort=k;ddir=DC[k][2]==='text'?1:-1;} dpage=0;drawDetail();});
+$('dt').tHead.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.target.click()}});
+$('dpt').addEventListener('input',()=>{dpage=0;drawDetail();});
+$('dprev').addEventListener('click',()=>{dpage--;drawDetail();$('drawer').firstElementChild.scrollTo(0,0)});
+$('dnext').addEventListener('click',()=>{dpage++;drawDetail();$('drawer').firstElementChild.scrollTo(0,0)});
+const closeDetail=()=>{$('drawer').hidden=true;};
+$('dclose').addEventListener('click',closeDetail);
+$('drawer').addEventListener('click',e=>{if(e.target===$('drawer'))closeDetail();});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('drawer').hidden)closeDetail();});
+
+// The video: MLB's game feed gives each pitch's play ID, which Savant's video
+// page takes. If that can't be reached, open the game's pitch-by-pitch page.
+const FEEDS={};
+async function playIdFor(g,ab,pn){
+  if(!FEEDS[g])FEEDS[g]=fetch(`https://statsapi.mlb.com/api/v1.1/game/${g}/feed/live`).then(r=>r.ok?r.json():null).catch(()=>null);
+  const feed=await FEEDS[g]; const play=feed?.liveData?.plays?.allPlays?.find(x=>x.about?.atBatIndex===ab-1);
+  const ev=play?.playEvents?.find(e=>e.isPitch&&e.pitchNumber===pn); return ev?.playId||null; }
+$('dt').tBodies[0].addEventListener('click',async e=>{const b=e.target.closest('button.vid'); if(!b)return;
+  const w=window.open('about:blank','_blank'); // opened now so pop-up blockers allow it
+  const id=await playIdFor(+b.dataset.g,+b.dataset.ab,+b.dataset.pn);
+  const url=id?`https://baseballsavant.mlb.com/sporty-videos?playId=${id}`:`https://baseballsavant.mlb.com/gamefeed?gamePk=${b.dataset.g}`;
+  if(w)w.location.href=url; else window.open(url,'_blank'); });
+
+$('t').tBodies[0].addEventListener('click',e=>{const tr=e.target.closest('tr.click'); if(tr)openDetail(CUR[+tr.dataset.i]);});
+$('t').tBodies[0].addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('tr.click')){e.preventDefault();openDetail(CUR[+e.target.dataset.i]);}});
+
+$('t').tHead.addEventListener('click',e=>{const th=e.target.closest('th');if(!th)return;const k=th.dataset.k;
+  if(k===sortKey)dir=-dir;else{sortKey=k;dir=['text','pitch'].includes(C[k][3])||C[k][2]<0?1:-1;} page=0;draw();});
+$('t').tHead.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.target.click()}});
+function keepSort(){ if(!cols().includes(sortKey)){sortKey='stuff_grade';dir=-1;} }
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;view=b.dataset.v;
+  $('tabs').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b)); keepSort(); draw();});
+$('split').addEventListener('change',()=>{split=$('split').value; $('ptwrap').hidden=split!=='pitch';
+  $('minp').value=MINP[split]??0; fillPeriods(); keepSort(); keyText(); page=0; draw();});
+['q','per','minip','minp','pt'].forEach(id=>$(id).addEventListener('input',()=>{page=0;draw();}));
+$('prev').addEventListener('click',()=>{page--;draw();window.scrollTo(0,0)});
+$('next').addEventListener('click',()=>{page++;draw();window.scrollTo(0,0)});
+addEventListener('claude:export',e=>e.detail.setRows('#t',rows().map(x=>Object.fromEntries(cols().map(k=>[label(k),fmt(k,x[k])])))));
+fillPeriods(); keyText(); draw();
+}
+</script>
+</body>
+</html>
