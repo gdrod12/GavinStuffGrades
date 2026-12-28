@@ -4,6 +4,7 @@
 #' * [gsg_set_home()] once, to say where your data lives
 #' * [import_lab_history()] once, for the honest 2020-2026 grades
 #' * [grades()] and [rolling_grades()] to condense the pitch table
+#' * [plot_rolling()] to chart a pitcher's trend on fixed axes
 #' * [build_leaderboard()] for a sortable page
 #' * [update_grades()] / [schedule_daily_update()] to grade new pitches
 #'

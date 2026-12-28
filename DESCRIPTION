@@ -19,6 +19,7 @@ Depends: R (>= 4.1)
 Imports:
     curl,
     dplyr (>= 1.1.0),
+    ggplot2 (>= 3.4.0),
     jsonlite,
     purrr,
     readr,

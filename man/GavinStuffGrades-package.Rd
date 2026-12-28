@@ -11,6 +11,7 @@ Start here:
 \item \code{\link[=gsg_set_home]{gsg_set_home()}} once, to say where your data lives
 \item \code{\link[=import_lab_history]{import_lab_history()}} once, for the honest 2020-2026 grades
 \item \code{\link[=grades]{grades()}} and \code{\link[=rolling_grades]{rolling_grades()}} to condense the pitch table
+\item \code{\link[=plot_rolling]{plot_rolling()}} to chart a pitcher's trend on fixed axes
 \item \code{\link[=build_leaderboard]{build_leaderboard()}} for a sortable page
 \item \code{\link[=update_grades]{update_grades()}} / \code{\link[=schedule_daily_update]{schedule_daily_update()}} to grade new pitches
 }

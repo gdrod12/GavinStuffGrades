@@ -62,6 +62,7 @@ grades(by = "pitch", pitcher = "Skenes", seasons = 2026)         # single pitche
 
 rolling_grades(pitcher = "Skenes", window = 30)                  # last 30 days, each day
 rolling_grades(pitcher = "Skenes", window = 500, unit = "pitches")
+plot_rolling("Skenes")                                           # the same, charted on fixed axes
 
 pitches(seasons = 2026)          # the raw pitch-by-pitch table
 
