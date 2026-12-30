@@ -25,7 +25,7 @@ Useful links:
 
 }
 \author{
-\strong{Maintainer}: Gavin Rodriguez \email{gdrod12@users.noreply.github.com}
+\strong{Maintainer}: Gavin Rodriguez \email{gadarod12@gmail.com}
 
 }
 \keyword{internal}

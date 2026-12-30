@@ -4,22 +4,42 @@
 \alias{grade_season}
 \title{Grade a season with the production models}
 \usage{
-grade_season(year, version = NULL, days_folder = home_path("statcast_days"))
+grade_season(
+  year,
+  version = NULL,
+  days_folder = home_path("statcast_days"),
+  season_folder = home_path("statcast"),
+  extra_folder = NULL,
+  overwrite = FALSE
+)
 }
 \arguments{
 \item{year}{Season to grade.}
 
-\item{version}{Model version (default: the newest).}
+\item{version}{Model set (default: the newest of the season's era).}
 
 \item{days_folder}{Where day files live. Point it at an existing folder of
 day files (e.g. the lab's \code{data_download/statcast_days}) to reuse them.}
+
+\item{season_folder}{Folders with \verb{statcast_<year>.rds} season files,
+searched in order (e.g. your data home's \verb{statcast/}, then the lab's \verb{data/}).}
+
+\item{extra_folder}{The lab's extra Statcast download
+(\code{data_download/statcast_extra}), for the outs and runners of seasons
+downloaded before version 0.2.0. NULL to skip.}
+
+\item{overwrite}{Replace grades brought in from the lab (\code{\link[=import_lab_history]{import_lab_history()}}).}
 }
 \value{
 The graded season, invisibly.
 }
 \description{
-Builds the season from its downloaded days, grades every pitch with the
-frozen production models, and writes it to the pitch table. Refuses to
-overwrite a season the models were trained on, or one that holds the
-lab's out-of-fold grades (those grades are honest; these wouldn't be).
+Grades every pitch of a season with the newest production models of its
+era, each pitcher by his own group's models (so no pitch is graded by a
+model that saw its pitcher), and writes it to the pitch table. Works for any
+season, including the ones the models were trained on.
+}
+\details{
+The season comes from its downloaded days if there are any, otherwise from
+a season file in \code{season_folder} (e.g. the lab's \verb{data/}).
 }

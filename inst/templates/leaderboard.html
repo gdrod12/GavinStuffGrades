@@ -182,11 +182,13 @@ function draw(){
   $('page').textContent=`Page ${page+1} of ${pages}`; $('prev').disabled=page===0; $('next').disabled=page>=pages-1;
 }
 // ---- Drill-down: every pitch behind a row ------------------------------------
-const PB=INFO?.pitch_base; const canDrill=()=>PB&&split!=='team';
+const PB=INFO?.pitch_base; const canDrill=()=>!!PB;
+const TEAM_P=INFO?.team_pitchers||{}, PNAME=INFO?.pitcher_names||{};
 const RESULT={called_strike:'Called strike',ball:'Ball',blocked_ball:'Ball (blocked)',swinging_strike:'Whiff',swinging_strike_blocked:'Whiff (blocked)',foul:'Foul',foul_tip:'Foul tip',hit_into_play:'In play',hit_by_pitch:'Hit by pitch',foul_bunt:'Foul bunt',missed_bunt:'Missed bunt'};
 const STAT_NAMES={FF:'Four-seam',SI:'Sinker',FC:'Cutter',SL:'Slider',ST:'Sweeper',SV:'Slurve',CU:'Curveball',KC:'Knuckle curve',CS:'Slow curve',CH:'Changeup',FS:'Splitter',FO:'Forkball',SC:'Screwball'};
-const DC={d:['Date',0,'text'],pt:['Pitch',0,'text'],v:['Velo',0,'d1'],cnt:['Count',0,'text'],r:['Result',0,'text'],sg:['Stuff grade',1,'int'],pg:['Pitching grade',1,'int'],w:['Stuff: x whiff %',1,'d1'],rv:['Runs saved (actual)',1,'d3'],vid:['Video',0,'vid']};
-let D=[], dsort='sg', ddir=-1, dpage=0; const DPER=100;
+const DC_ALL={nm:['Pitcher',0,'text'],d:['Date',0,'text'],pt:['Pitch',0,'text'],v:['Velo',0,'d1'],cnt:['Count',0,'text'],r:['Result',0,'text'],sg:['Stuff grade',1,'int'],pg:['Pitching grade',1,'int'],w:['Stuff: x whiff %',1,'d1'],rv:['Runs saved (actual)',1,'d3'],vid:['Video',0,'vid']};
+let DC=DC_ALL, D=[], dsort='sg', ddir=-1, dpage=0; const DPER=100;
+const pickCols=team=>{DC={};for(const k in DC_ALL)if(team||k!=='nm')DC[k]=DC_ALL[k];};
 window.GSG_PITCHES=window.GSG_PITCHES||{};
 function loadSeason(season,pitcher){ const key=season+'_'+pitcher;
   if(window.GSG_PITCHES[key])return Promise.resolve(window.GSG_PITCHES[key]);
@@ -195,19 +197,25 @@ function loadSeason(season,pitcher){ const key=season+'_'+pitcher;
 const monday=d=>{const x=new Date(d+'T12:00:00Z'); const k=(x.getUTCDay()+6)%7; x.setUTCDate(x.getUTCDate()-k); return x.toISOString().slice(0,10);};
 function periodOf(p){ const per=INFO.period; return per==='season'?p.d.slice(0,4):per==='month'?p.d.slice(0,7):per==='week'?monday(p.d):per==='game'?p.d+' '+p.g:'all'; }
 async function openDetail(row){
-  if(!canDrill()||row.pitcher==null)return;
+  const team=row.pitcher==null&&row.team!=null;
+  if(!canDrill()||(row.pitcher==null&&!team))return;
+  pickCols(team);
   const y0=+String(row.first_date||row.season).slice(0,4), y1=+String(row.last_date||row.season).slice(0,4);
-  $('dtitle').textContent=row.name+(row.pitch_type?' · '+(PITCH_NAMES[row.pitch_type]||row.pitch_type):'');
+  $('dtitle').textContent=(team?row.team+' staff':row.name)+(row.pitch_type?' · '+(PITCH_NAMES[row.pitch_type]||row.pitch_type):'');
   $('dsub').textContent='Loading pitches...'; $('drawer').hidden=false; $('dclose').focus();
   const out=[];
-  for(let y=y0;y<=y1;y++){ const c=await loadSeason(y,row.pitcher); if(!c)continue;
-    const n=c.d.length; for(let i=0;i<n;i++){ const p={}; for(const k in c)p[k]=c[k][i]; out.push(p);} }
-  if(!out.length){$('dsub').textContent='No pitch file for this pitcher. Rebuild the page with build_leaderboard() to make them.';$('dt').tHead.innerHTML='';$('dt').tBodies[0].innerHTML='';return;}
+  for(let y=y0;y<=y1;y++){
+    const ids=team?[].concat((TEAM_P[y]||{})[row.team]||[]):[row.pitcher];
+    const files=await Promise.all(ids.map(id=>loadSeason(y,id)));
+    files.forEach((c,j)=>{ if(!c)return; const n=c.d.length;
+      for(let i=0;i<n;i++){ const p={}; for(const k in c)p[k]=c[k][i];
+        if(team&&p.tm!==row.team)continue; p.nm=PNAME[ids[j]]||String(ids[j]); out.push(p);} }); }
+  if(!out.length){$('dsub').textContent=(team?'No pitch files for this team.':'No pitch file for this pitcher.')+' Rebuild the page with build_leaderboard() to make them.';$('dt').tHead.innerHTML='';$('dt').tBodies[0].innerHTML='';return;}
   D=out.filter(p=>(!row.first_date||p.d>=row.first_date)&&(!row.last_date||p.d<=row.last_date)&&(INFO.period==='all'||periodOf(p)===row.period)&&(!row.pitch_type||p.fg===row.pitch_type))
        .map(p=>({...p,cnt:p.b+'-'+p.s}));
   const types=[...new Set(D.map(p=>p.pt))]; $('dpt').innerHTML='<option value="">All pitches</option>'+types.map(t=>`<option value="${esc(t)}">${esc(STAT_NAMES[t]||t)}</option>`).join('');
   $('dpt').closest('label').hidden=types.length<2;
-  $('dsub').textContent=`${row.period&&row.period!=='all'?row.period+' · ':''}${row.team||''} · ${D.length.toLocaleString()} pitches`;
+  $('dsub').textContent=`${row.period&&row.period!=='all'?row.period+' · ':''}${team?'':(row.team||'')+' · '}${D.length.toLocaleString()} pitches`;
   dsort='sg'; ddir=-1; dpage=0; drawDetail();
 }
 function drows(){ const t=$('dpt').value; const r=D.filter(p=>!t||p.pt===t); const text=DC[dsort][2]==='text';

@@ -5,32 +5,53 @@
 \title{Train the production models}
 \usage{
 train_production_models(
-  seasons = 2020:2026,
+  era = "modern",
+  seasons = NULL,
   season_folder = home_path("statcast"),
-  version = paste0("v", max(seasons) + 1),
-  params = default_params
+  extra_folder = NULL,
+  n_folds = 20,
+  version = paste0(era, "_", format(Sys.Date(), "\%Y-\%m-\%d")),
+  params = default_params,
+  keep = 2
 )
 }
 \arguments{
-\item{seasons}{Training seasons.}
+\item{era}{"modern" or "early".}
 
-\item{season_folder}{Folder with \verb{statcast_<year>.rds} season files
-(the lab's \verb{data/} folder works).}
+\item{seasons}{Training seasons (default: every season of the era that has
+a season file).}
 
-\item{version}{Name for this set of models.}
+\item{season_folder}{Folders with \verb{statcast_<year>.rds} season files,
+searched in order (e.g. your data home's \verb{statcast/}, then the lab's \verb{data/}).}
+
+\item{extra_folder}{The lab's extra Statcast download
+(\code{data_download/statcast_extra}), for the outs and runners of seasons
+downloaded before version 0.2.0. NULL to skip.}
+
+\item{n_folds}{Pitcher groups.}
+
+\item{version}{Name for this set of models (default: era and date).}
 
 \item{params}{XGBoost settings plus the pitcher rule.}
+
+\item{keep}{How many of this era's model sets to keep (oldest are removed).}
 }
 \value{
 The folder the models were saved in, invisibly.
 }
 \description{
-Trains both grades (stuff and pitching), all five components each, on every
-pitch of the given seasons, with the pitcher rule. These frozen models grade
-NEW pitches (seasons after \code{seasons}). They have seen every pitcher in
-\code{seasons}, so never use them to grade those seasons; that's what the
-out-of-fold history from \code{\link[=import_lab_history]{import_lab_history()}} is for.
+Trains both grades (stuff and pitching), all five components, once per
+pitcher group: 20 groups x 2 grades x 5 components = 200 models. Group k's
+models never see a pitcher in group k, and only they grade him, so every
+grade from these models is honest, for any season, including the seasons
+they were trained on. Same settings as the lab's v2 models: fastball
+comparisons from the season so far, base-out run values, the pitcher rule.
 }
 \details{
-Takes roughly 10 to 30 minutes per grade on a laptop with 2020-2026.
+Two eras get separate models: "modern" (2020 on) and "early" (2015-2019,
+without arm angle or spin axis). The models stay on your computer; they
+aren't shipped with the package.
+
+Slow: several hours for the modern era on a laptop. \code{\link[=schedule_weekly_retrain]{schedule_weekly_retrain()}}
+runs it overnight once a week during the season.
 }

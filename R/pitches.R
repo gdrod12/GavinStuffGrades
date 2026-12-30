@@ -5,11 +5,11 @@
 # <home>/pitches/pitches_<year>.rds. grades() condenses it to any grouping
 # and timeframe.
 #
-# Where each season's grades come from (the grade_source column):
-#   "out_of_fold"  2020-2026, from the lab's 20-fold runs: every pitch graded
-#                  by models that never saw that pitcher
-#   "v2027" etc.   seasons after the production models' training seasons,
-#                  graded by those frozen models
+# Where each season's grades come from (the grade_source column). Either
+# way, no pitch is graded by a model that saw the pitcher who threw it:
+#   "out_of_fold"            the lab's 20-fold runs (import_lab_history())
+#   "modern_2027-05-03" etc. the package's own 20 pitcher-group models
+#                            (train_production_models(), grade_season())
 
 base_columns <- c("pitch_id", "game_pk", "game_date", "game_year", "pitcher", "player_name",
                   "team", "batter", "at_bat_number", "pitch_number", "pitch_type", "p_throws",
@@ -155,86 +155,108 @@ add_team <- function(df) {
 
 # ---- Filling the table ---------------------------------------------------------
 
-#' Bring in the lab's honest 2020-2026 grades
+#' Bring in the lab's honest grades
 #'
-#' Reads the out-of-fold predictions from the lab's two 20-fold runs (every
-#' pitch graded by models that never saw that pitcher) and writes them into
-#' the pitch table, one season per file. Needs the lab's season files to add
-#' batters, teams and velocity.
+#' Reads the out-of-fold predictions from the lab's 20-fold runs (every pitch
+#' graded by models that never saw that pitcher) and writes them into the
+#' pitch table, one season per file. 2020 on comes from the v2 runs
+#' (`all_seasons_20_folds_v2`, `all_seasons_20_folds_blind_v2`), 2015-2019 from
+#' the era runs (`era_2015_2019_20_folds_v2`, `era_2015_2019_20_folds_blind_v2`),
+#' newest full-mode run of each. Needs the lab's season files to add batters,
+#' teams and velocity.
 #'
 #' @param lab_folder The lab folder (the one with `runs/` and `data/`).
-#' @param stuff_run,pitching_run Run IDs of the no-location and full 20-fold runs.
 #' @param seasons Seasons to bring in.
+#' @param runs Optional: run IDs to use instead, as
+#'   `list(modern = c(stuff = "...", pitching = "..."), early = c(...))`.
 #' @return The seasons written, invisibly.
 #' @export
-import_lab_history <- function(lab_folder,
-                               stuff_run = "all_seasons_20_folds_blind__full__c3c524d2",
-                               pitching_run = "all_seasons_20_folds__full__48e6efdb",
-                               seasons = 2020:2026) {
-  read_run <- function(run, model) {
+import_lab_history <- function(lab_folder, seasons = 2020:2026, runs = NULL) {
+  experiment_names <- list(
+    modern = c(stuff = "all_seasons_20_folds_blind_v2", pitching = "all_seasons_20_folds_v2"),
+    early  = c(stuff = "era_2015_2019_20_folds_blind_v2", pitching = "era_2015_2019_20_folds_v2"))
+  newest_run <- function(experiment) {
+    ids <- list.files(file.path(lab_folder, "runs"), pattern = paste0("^", experiment, "__full__"))
+    ids <- ids[file.exists(file.path(lab_folder, "runs", ids, "info.rds"))]
+    if (length(ids) == 0) stop("No finished full-mode run of ", experiment, " in ", lab_folder,
+                               ". Run it in the lab first.", call. = FALSE)
+    times <- file.mtime(file.path(lab_folder, "runs", ids, "info.rds"))
+    ids[which.max(times)]
+  }
+  read_run <- function(run, model, years) {
     message("Reading ", run, " ...")
     p <- readRDS(file.path(lab_folder, "runs", run, "predictions.rds"))
-    p <- p[p$game_year %in% seasons, c("pitch_id", "pitcher", paste0("pred_", names(components)), "xrv")]
+    p <- p[p$game_year %in% years, c("pitch_id", "pitcher", paste0("pred_", names(components)), "xrv")]
     names(p) <- c("pitch_id", paste0(model, "_check_pitcher"), grade_columns(model))
     p
   }
-  stuff    <- read_run(stuff_run, "stuff")
-  pitching <- read_run(pitching_run, "pitching")
 
-  for (year in seasons) {
-    message(year, " ...")
-    raw <- readRDS(file.path(lab_folder, "data", paste0("statcast_", year, ".rds")))
-    season <- prepare_pitches(raw) |>
-      dplyr::inner_join(stuff, by = "pitch_id") |>
-      dplyr::inner_join(pitching, by = "pitch_id")
-    mismatched <- sum(season$pitcher != season$stuff_check_pitcher |
-                      season$pitcher != season$pitching_check_pitcher)
-    if (mismatched > 0) {
-      stop(year, ": ", mismatched, " pitches don't line up with the runs' predictions. ",
-           "Was the season file rebuilt after the runs?", call. = FALSE)
+  for (era in unique(era_of(seasons))) {
+    years <- seasons[era_of(seasons) == era]
+    ids <- if (!is.null(runs[[era]])) runs[[era]] else vapply(experiment_names[[era]], newest_run, "")
+    stuff    <- read_run(ids[["stuff"]], "stuff", years)
+    pitching <- read_run(ids[["pitching"]], "pitching", years)
+    for (year in years) {
+      message(year, " ...")
+      raw <- readRDS(file.path(lab_folder, "data", paste0("statcast_", year, ".rds")))
+      season <- prepare_pitches(raw) |>
+        dplyr::inner_join(stuff, by = "pitch_id") |>
+        dplyr::inner_join(pitching, by = "pitch_id")
+      mismatched <- sum(season$pitcher != season$stuff_check_pitcher |
+                        season$pitcher != season$pitching_check_pitcher)
+      if (mismatched > 0) {
+        stop(year, ": ", mismatched, " pitches don't line up with the runs' predictions. ",
+             "Was the season file rebuilt after the runs?", call. = FALSE)
+      }
+      season <- add_team(season) |>
+        dplyr::mutate(pitch_type = as.character(.data$pitch_type), grade_source = "out_of_fold") |>
+        dplyr::select(dplyr::all_of(c(base_columns, grade_columns("stuff"), grade_columns("pitching"),
+                                      "grade_source")))
+      write_season(season, year)
+      message("  ", format(nrow(season), big.mark = ","), " pitches")
     }
-    season <- add_team(season) |>
-      dplyr::mutate(pitch_type = as.character(.data$pitch_type), grade_source = "out_of_fold") |>
-      dplyr::select(dplyr::all_of(c(base_columns, grade_columns("stuff"), grade_columns("pitching"),
-                                    "grade_source")))
-    write_season(season, year)
-    message("  ", format(nrow(season), big.mark = ","), " pitches")
   }
   invisible(seasons)
 }
 
 #' Grade a season with the production models
 #'
-#' Builds the season from its downloaded days, grades every pitch with the
-#' frozen production models, and writes it to the pitch table. Refuses to
-#' overwrite a season the models were trained on, or one that holds the
-#' lab's out-of-fold grades (those grades are honest; these wouldn't be).
+#' Grades every pitch of a season with the newest production models of its
+#' era, each pitcher by his own group's models (so no pitch is graded by a
+#' model that saw its pitcher), and writes it to the pitch table. Works for any
+#' season, including the ones the models were trained on.
+#'
+#' The season comes from its downloaded days if there are any, otherwise from
+#' a season file in `season_folder` (e.g. the lab's `data/`).
 #'
 #' @param year Season to grade.
-#' @param version Model version (default: the newest).
+#' @param version Model set (default: the newest of the season's era).
 #' @inheritParams download_statcast
+#' @inheritParams train_production_models
+#' @param overwrite Replace grades brought in from the lab ([import_lab_history()]).
 #' @return The graded season, invisibly.
 #' @export
-grade_season <- function(year, version = NULL, days_folder = home_path("statcast_days")) {
-  models <- load_models(version)
-  if (year %in% models$seasons) {
-    stop("Models ", models$version, " were trained on ", year,
-         ", so grading it with them would be in-sample. Use import_lab_history() for that season.",
-         call. = FALSE)
+grade_season <- function(year, version = NULL, days_folder = home_path("statcast_days"),
+                         season_folder = home_path("statcast"), extra_folder = NULL,
+                         overwrite = FALSE) {
+  models <- load_models(version, era_of(year))
+  if (!overwrite && file.exists(pitch_file(year)) && any(read_season(year)$grade_source == "out_of_fold")) {
+    stop(year, " has the lab's out-of-fold grades. Use overwrite = TRUE to replace them.", call. = FALSE)
   }
-  if (file.exists(pitch_file(year)) && any(read_season(year)$grade_source == "out_of_fold")) {
-    stop(year, " already has out-of-fold grades from the lab; not overwriting them.", call. = FALSE)
+  has_days <- length(list.files(file.path(days_folder, year), pattern = "\\.rds$")) > 0
+  raw <- if (has_days) {
+    build_season(year, days_folder, season_folder)
+  } else {
+    f <- find_season_file(year, season_folder)
+    if (is.na(f)) stop("No downloaded days or season file for ", year, ".", call. = FALSE)
+    s <- readRDS(f)
+    if (!"base_out" %in% names(s)) s$base_out <- NA_character_
+    last_file <- find_season_file(year - 1, season_folder)
+    add_fastball_diffs(s, if (!is.na(last_file)) readRDS(last_file) else NULL)
   }
-  raw <- build_season(year, days_folder)
   if (is.null(raw)) return(invisible(NULL))
-  season <- prepare_pitches(raw)
-  for (model in names(models$features)) {
-    features <- models$features[[model]]
-    d <- make_dmatrix(season, features)
-    pred <- purrr::map(models$boosters[[model]], function(b) stats::predict(b, d))
-    for (component in names(components)) season[[paste0(model, "_", component)]] <- pred[[component]]
-    season[[paste0(model, "_xrv")]] <- xrv_value(pred, season$balls, season$strikes, models$run_values)
-  }
+  if (!is.null(extra_folder) && any(is.na(raw$base_out))) raw <- add_base_out(raw, extra_folder)
+  season <- grade_with(prepare_pitches(raw), models)
   season <- add_team(season) |>
     dplyr::mutate(pitch_type = as.character(.data$pitch_type), grade_source = models$version) |>
     dplyr::select(dplyr::all_of(c(base_columns, grade_columns("stuff"), grade_columns("pitching"),

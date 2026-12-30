@@ -2,13 +2,13 @@
 % Please edit documentation in R/models.R
 \name{model_versions}
 \alias{model_versions}
-\title{List the production model versions available}
+\title{List the production model sets}
 \usage{
 model_versions()
 }
 \value{
-A tibble: version, training seasons, when trained, where.
+A tibble: version, era, when trained, training seasons, where.
 }
 \description{
-List the production model versions available
+List the production model sets
 }

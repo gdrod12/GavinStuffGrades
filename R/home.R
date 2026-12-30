@@ -1,7 +1,7 @@
 # ============================================================================
 # WHERE YOUR DATA LIVES
 # ============================================================================
-# The package holds code and the frozen models. Everything big (Statcast
+# The package holds only code. Everything big (the models, Statcast
 # downloads, the pitch-by-pitch grade table, your FanGraphs export) lives in
 # one folder on your computer, the "home". Set it once:
 #
@@ -11,7 +11,7 @@
 #   statcast_days/<year>/<date>.rds   one downloaded day of Statcast
 #   statcast/statcast_<year>.rds      a season of cleaned pitches
 #   pitches/pitches_<year>.rds        every pitch with both models' grades
-#   models/<version>/                 models you trained (override the shipped ones)
+#   models/<version>/                 models you trained (20 pitcher groups each)
 #   logs/                             daily update logs
 
 config_file <- function() {

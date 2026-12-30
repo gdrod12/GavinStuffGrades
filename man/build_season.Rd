@@ -4,18 +4,26 @@
 \alias{build_season}
 \title{Stack a season's saved days into one season file}
 \usage{
-build_season(year, days_folder = home_path("statcast_days"))
+build_season(
+  year,
+  days_folder = home_path("statcast_days"),
+  season_folder = home_path("statcast")
+)
 }
 \arguments{
 \item{year}{Season to download.}
 
 \item{days_folder}{Where day files live. Point it at an existing folder of
 day files (e.g. the lab's \code{data_download/statcast_days}) to reuse them.}
+
+\item{season_folder}{Folders to look in for last season's file (for the
+first-outing fallback), in order.}
 }
 \value{
 The season's pitches, invisibly.
 }
 \description{
-Adds each pitcher's fastball comparisons (from the season so far) and saves
+Adds each pitcher's fastball comparisons (from the season so far, with last
+season's main fastball for his first outing) and saves
 \verb{<home>/statcast/statcast_<year>.rds}.
 }

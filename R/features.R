@@ -23,6 +23,17 @@ feature_sets <- list(
                "balls", "strikes", "stand_R", "same_hand")
 )
 
+# Two eras, each with its own models (as in the lab's chapter 7):
+#   modern  2020 on: everything above
+#   early   2015-2019: no arm angle (not recorded before 2020) and no spin
+#           axis (not recorded in 2015-2016), so no axis difference either
+era_of <- function(year) ifelse(year < 2020, "early", "modern")
+era_seasons <- function(era) if (era == "early") 2015:2019 else 2020:as.integer(format(Sys.Date(), "%Y"))
+era_drop <- c("arm_angle", "spin_axis", "axis_diff")
+feature_sets_for <- function(era) {
+  if (era == "early") lapply(feature_sets, setdiff, era_drop) else feature_sets
+}
+
 #' The two models
 #'
 #' @return A named character vector: model key and what it is.

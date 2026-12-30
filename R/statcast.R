@@ -24,6 +24,8 @@ statcast_cols <- function() {
     plate_x = readr::col_double(), plate_z = readr::col_double(),
     sz_top = readr::col_double(), sz_bot = readr::col_double(),
     balls = readr::col_integer(), strikes = readr::col_integer(),
+    outs_when_up = readr::col_integer(), on_1b = readr::col_integer(),
+    on_2b = readr::col_integer(), on_3b = readr::col_integer(),
     n_thruorder_pitcher = readr::col_integer(),
     description = readr::col_character(), delta_run_exp = readr::col_double(),
     estimated_woba_using_speedangle = readr::col_double()
@@ -39,7 +41,7 @@ kept_columns <- c(
   "spin_per_mph", "release_pos_x", "release_pos_z", "release_extension",
   "arm_angle", "vaa", "haa",
   "plate_x", "plate_z", "plate_z_norm", "sz_top", "sz_bot",
-  "balls", "strikes", "n_thruorder_pitcher",
+  "balls", "strikes", "base_out", "n_thruorder_pitcher",
   "description", "swing", "whiff", "called_strike", "in_play",
   "delta_run_exp", "estimated_woba_using_speedangle"
 )
@@ -92,6 +94,11 @@ clean_day <- function(day) {
       spin_axis     = dplyr::if_else(is_lhp, 360 - spin_axis, spin_axis),
       spin_per_mph  = release_spin_rate / release_speed,
       plate_z_norm  = (plate_z - sz_bot) / (sz_top - sz_bot),
+      # outs and runners, e.g. "1_x2x" = 1 out, runner on second
+      base_out = dplyr::if_else(is.na(outs_when_up), NA_character_,
+                                paste0(outs_when_up, "_", dplyr::if_else(is.na(on_1b), "x", "1"),
+                                       dplyr::if_else(is.na(on_2b), "x", "2"),
+                                       dplyr::if_else(is.na(on_3b), "x", "3"))),
       swing = description %in% c("swinging_strike", "swinging_strike_blocked",
                                  "foul", "foul_tip", "hit_into_play"),
       whiff = description %in% c("swinging_strike", "swinging_strike_blocked"),
@@ -177,39 +184,126 @@ download_statcast <- function(year, days_folder = home_path("statcast_days"), pa
   invisible(saved)
 }
 
-# Each pitcher's most-thrown fastball that season, and how every pitch differs from it
-add_fastball_diffs <- function(pitches) {
-  primary <- pitches |>
-    dplyr::filter(.data$pitch_group == "fastball") |>
-    dplyr::count(.data$pitcher, .data$game_year, .data$pitch_type) |>
+# ---- Fastball comparisons, from the season SO FAR --------------------------------
+# Each pitch is compared with the pitcher's main fastball (his most-thrown
+# fastball type) over his earlier days that season, through the day before.
+# A season's first outing uses last season's main fastball; a pitcher with no
+# fastball yet has blank comparisons. Same rule as the lab's
+# fastball_baseline = "so_far".
+#
+# `previous` (optional): last season's pitches, for the first-outing fallback.
+# Seasons inside `pitches` serve as each other's "last season" too.
+
+fastball_sums <- function(fb, by) {
+  fb |>
+    dplyr::mutate(sa = sin(.data$spin_axis * pi / 180), ca = cos(.data$spin_axis * pi / 180)) |>
+    dplyr::summarise(
+      n = dplyr::n(),
+      v = sum(.data$release_speed, na.rm = TRUE), nv = sum(!is.na(.data$release_speed)),
+      h = sum(.data$hb, na.rm = TRUE), nh = sum(!is.na(.data$hb)),
+      i = sum(.data$ivb, na.rm = TRUE), ni = sum(!is.na(.data$ivb)),
+      s = sum(.data$sa, na.rm = TRUE), co = sum(.data$ca, na.rm = TRUE), na = sum(!is.na(.data$sa)),
+      .by = dplyr::all_of(by))
+}
+
+fastball_means <- function(x) {
+  dplyr::mutate(x,
+    fb_velo = dplyr::if_else(.data$nv > 0, .data$v / .data$nv, NA_real_),
+    fb_hb   = dplyr::if_else(.data$nh > 0, .data$h / .data$nh, NA_real_),
+    fb_ivb  = dplyr::if_else(.data$ni > 0, .data$i / .data$ni, NA_real_),
+    fb_axis = dplyr::if_else(.data$na > 0, (atan2(.data$s, .data$co) * 180 / pi) %% 360, NA_real_))
+}
+
+add_fastball_diffs <- function(pitches, previous = NULL) {
+  fb <- dplyr::filter(pitches, .data$pitch_group == "fastball")
+  sums <- c("n", "v", "nv", "h", "nh", "i", "ni", "s", "co", "na")
+  daily <- fastball_sums(fb, c("pitcher", "game_year", "game_date", "pitch_type")) |>
+    dplyr::arrange(.data$pitcher, .data$game_year, .data$pitch_type, .data$game_date) |>
+    dplyr::mutate(dplyr::across(dplyr::all_of(sums), cumsum),
+                  .by = c("pitcher", "game_year", "pitch_type")) |>
+    dplyr::rename(fb_date = "game_date")
+  days  <- dplyr::distinct(pitches, .data$pitcher, .data$game_year, .data$game_date)
+  types <- dplyr::distinct(daily, .data$pitcher, .data$game_year, .data$pitch_type)
+  so_far <- days |>
+    dplyr::inner_join(types, by = c("pitcher", "game_year"), relationship = "many-to-many") |>
+    dplyr::inner_join(daily, by = dplyr::join_by("pitcher", "game_year", "pitch_type",
+                                                 dplyr::closest("game_date" > "fb_date"))) |>
+    dplyr::slice_max(.data$n, n = 1, by = c("pitcher", "game_year", "game_date"), with_ties = FALSE) |>
+    fastball_means() |>
+    dplyr::select("pitcher", "game_year", "game_date", "fb_velo", "fb_hb", "fb_ivb", "fb_axis")
+
+  # Last season's main fastball, for each season's first outing(s)
+  all_fb <- dplyr::bind_rows(fb, if (!is.null(previous)) dplyr::filter(previous, .data$pitch_group == "fastball"))
+  last <- fastball_sums(all_fb, c("pitcher", "game_year", "pitch_type")) |>
     dplyr::slice_max(.data$n, n = 1, by = c("pitcher", "game_year"), with_ties = FALSE) |>
-    dplyr::select("pitcher", "game_year", fb_type = "pitch_type")
-  averages <- pitches |>
-    dplyr::semi_join(primary, by = dplyr::join_by("pitcher", "game_year", "pitch_type" == "fb_type")) |>
-    dplyr::summarise(fb_velo = mean(.data$release_speed, na.rm = TRUE),
-                     fb_hb   = mean(.data$hb, na.rm = TRUE),
-                     fb_ivb  = mean(.data$ivb, na.rm = TRUE),
-                     fb_axis = mean(.data$spin_axis, na.rm = TRUE),
-                     .by = c("pitcher", "game_year"))
+    fastball_means() |>
+    dplyr::transmute(.data$pitcher, game_year = .data$game_year + 1L, ls_velo = .data$fb_velo,
+                     ls_hb = .data$fb_hb, ls_ivb = .data$fb_ivb, ls_axis = .data$fb_axis)
+
   pitches |>
     dplyr::select(-dplyr::any_of(c("velo_diff", "hb_diff", "ivb_diff", "axis_diff"))) |>
-    dplyr::left_join(averages, by = c("pitcher", "game_year")) |>
-    dplyr::mutate(velo_diff = .data$release_speed - .data$fb_velo,
+    dplyr::left_join(so_far, by = c("pitcher", "game_year", "game_date")) |>
+    dplyr::left_join(last, by = c("pitcher", "game_year")) |>
+    dplyr::mutate(fb_velo = dplyr::coalesce(.data$fb_velo, .data$ls_velo),
+                  fb_hb   = dplyr::coalesce(.data$fb_hb, .data$ls_hb),
+                  fb_ivb  = dplyr::coalesce(.data$fb_ivb, .data$ls_ivb),
+                  fb_axis = dplyr::coalesce(.data$fb_axis, .data$ls_axis),
+                  velo_diff = .data$release_speed - .data$fb_velo,
                   hb_diff   = .data$hb - .data$fb_hb,
                   ivb_diff  = .data$ivb - .data$fb_ivb,
                   axis_diff = ((.data$spin_axis - .data$fb_axis + 180) %% 360) - 180) |>
-    dplyr::select(-"fb_velo", -"fb_hb", -"fb_ivb", -"fb_axis")
+    dplyr::select(-dplyr::any_of(c("fb_velo", "fb_hb", "fb_ivb", "fb_axis",
+                                   "ls_velo", "ls_hb", "ls_ivb", "ls_axis")))
+}
+
+# ---- Base-out state for season files that don't have it ---------------------------
+# Day files downloaded by version 0.2.0 on keep outs and runners. Older season
+# files (and the lab's) don't; this joins them from the lab's extra Statcast
+# download (data_download/statcast_extra/<year>/*.rds).
+add_base_out <- function(pitches, extra_folder) {
+  years <- unique(pitches$game_year)
+  states <- dplyr::bind_rows(purrr::map(years, function(y) {
+    files <- list.files(file.path(extra_folder, y), pattern = "^[0-9-]+\\.rds$", full.names = TRUE)
+    if (length(files) == 0) {
+      message("  no base-out data for ", y, " in ", extra_folder, "; count-only run values there")
+      return(NULL)
+    }
+    dplyr::bind_rows(purrr::map(files, readRDS)) |>
+      dplyr::distinct(.data$game_pk, .data$at_bat_number, .data$pitch_number, .keep_all = TRUE) |>
+      dplyr::transmute(.data$game_pk, .data$at_bat_number, .data$pitch_number,
+                       base_out_extra = paste0(.data$outs_when_up, "_",
+                                               dplyr::if_else(is.na(.data$on_1b), "x", "1"),
+                                               dplyr::if_else(is.na(.data$on_2b), "x", "2"),
+                                               dplyr::if_else(is.na(.data$on_3b), "x", "3")))
+  }))
+  if (!"base_out" %in% names(pitches)) pitches$base_out <- NA_character_
+  if (nrow(states) == 0) return(pitches)
+  pitches |>
+    dplyr::left_join(states, by = c("game_pk", "at_bat_number", "pitch_number")) |>
+    dplyr::mutate(base_out = dplyr::coalesce(.data$base_out, .data$base_out_extra)) |>
+    dplyr::select(-"base_out_extra")
+}
+
+# Read a season file from the first folder that has it
+find_season_file <- function(year, season_folder) {
+  hits <- file.path(season_folder, paste0("statcast_", year, ".rds"))
+  hits <- hits[file.exists(hits)]
+  if (length(hits) == 0) NA_character_ else hits[1]
 }
 
 #' Stack a season's saved days into one season file
 #'
-#' Adds each pitcher's fastball comparisons (from the season so far) and saves
+#' Adds each pitcher's fastball comparisons (from the season so far, with last
+#' season's main fastball for his first outing) and saves
 #' `<home>/statcast/statcast_<year>.rds`.
 #'
 #' @inheritParams download_statcast
+#' @param season_folder Folders to look in for last season's file (for the
+#'   first-outing fallback), in order.
 #' @return The season's pitches, invisibly.
 #' @export
-build_season <- function(year, days_folder = home_path("statcast_days")) {
+build_season <- function(year, days_folder = home_path("statcast_days"),
+                         season_folder = home_path("statcast")) {
   files <- day_file(season_dates(year), days_folder)
   files <- files[file.exists(files)]
   days  <- purrr::keep(purrr::map(files, readRDS), function(d) nrow(d) > 0)
@@ -219,10 +313,12 @@ build_season <- function(year, days_folder = home_path("statcast_days")) {
   }
   # Day files from before away_team / inning_topbot were kept just lack them
   days <- purrr::map(days, function(d) {
-    for (col in c("away_team", "inning_topbot")) if (!col %in% names(d)) d[[col]] <- NA_character_
+    for (col in c("away_team", "inning_topbot", "base_out")) if (!col %in% names(d)) d[[col]] <- NA_character_
     d
   })
-  season <- add_fastball_diffs(dplyr::bind_rows(days))
+  last_file <- find_season_file(year - 1, season_folder)
+  previous <- if (!is.na(last_file)) readRDS(last_file) else NULL
+  season <- add_fastball_diffs(dplyr::bind_rows(days), previous)
   saveRDS(season, home_path("statcast", paste0("statcast_", year, ".rds")))
   message(year, ": ", format(nrow(season), big.mark = ","), " pitches")
   invisible(season)

@@ -7,16 +7,20 @@
 update_grades(
   year = as.integer(format(Sys.Date(), "\%Y")),
   version = NULL,
-  days_folder = home_path("statcast_days")
+  days_folder = home_path("statcast_days"),
+  season_folder = home_path("statcast")
 )
 }
 \arguments{
 \item{year}{Season to update (default: this year).}
 
-\item{version}{Model version (default: the newest).}
+\item{version}{Model set (default: the newest modern one).}
 
 \item{days_folder}{Where day files live. Point it at an existing folder of
 day files (e.g. the lab's \code{data_download/statcast_days}) to reuse them.}
+
+\item{season_folder}{Folders to look in for last season's file (for the
+first-outing fallback), in order.}
 }
 \value{
 The number of new days, invisibly.

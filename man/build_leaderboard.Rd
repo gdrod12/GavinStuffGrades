@@ -23,11 +23,13 @@ or \code{"all"} (the whole \code{from}-\code{to} window as one).}
 
 \item{file}{Where to write the page (default: \verb{<home>/leaderboards/}).}
 
-\item{min_pitches}{Default "Min pitches" filter for each split (the page
+\item{min_pitches}{Default "Min pitches" filter for each split, e.g.
+\code{list(pitcher = 200, pitch = 50, team = 0)}. Default 0 everywhere (the page
 lets you change it).}
 
-\item{pitch_links}{Make every row clickable: it opens every pitch behind
-the row, each with its own grades and a Baseball Savant video link. Writes
+\item{pitch_links}{Make every row clickable (pitchers, pitches and teams):
+it opens every pitch behind the row, each with its own grades and a
+Baseball Savant video link. A team row shows every pitch its staff threw. Writes
 one small file per pitcher-season to \verb{<home>/pitch_files/} (once per
 season; rebuilt when the season's grades change). The page needs those
 files next to it, so keep it in the data home or pass \code{pitch_links = FALSE}.}

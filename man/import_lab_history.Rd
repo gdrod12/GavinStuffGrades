@@ -2,28 +2,27 @@
 % Please edit documentation in R/pitches.R
 \name{import_lab_history}
 \alias{import_lab_history}
-\title{Bring in the lab's honest 2020-2026 grades}
+\title{Bring in the lab's honest grades}
 \usage{
-import_lab_history(
-  lab_folder,
-  stuff_run = "all_seasons_20_folds_blind__full__c3c524d2",
-  pitching_run = "all_seasons_20_folds__full__48e6efdb",
-  seasons = 2020:2026
-)
+import_lab_history(lab_folder, seasons = 2020:2026, runs = NULL)
 }
 \arguments{
 \item{lab_folder}{The lab folder (the one with \verb{runs/} and \verb{data/}).}
 
-\item{stuff_run, pitching_run}{Run IDs of the no-location and full 20-fold runs.}
-
 \item{seasons}{Seasons to bring in.}
+
+\item{runs}{Optional: run IDs to use instead, as
+\code{list(modern = c(stuff = "...", pitching = "..."), early = c(...))}.}
 }
 \value{
 The seasons written, invisibly.
 }
 \description{
-Reads the out-of-fold predictions from the lab's two 20-fold runs (every
-pitch graded by models that never saw that pitcher) and writes them into
-the pitch table, one season per file. Needs the lab's season files to add
-batters, teams and velocity.
+Reads the out-of-fold predictions from the lab's 20-fold runs (every pitch
+graded by models that never saw that pitcher) and writes them into the
+pitch table, one season per file. 2020 on comes from the v2 runs
+(\code{all_seasons_20_folds_v2}, \code{all_seasons_20_folds_blind_v2}), 2015-2019 from
+the era runs (\code{era_2015_2019_20_folds_v2}, \code{era_2015_2019_20_folds_blind_v2}),
+newest full-mode run of each. Needs the lab's season files to add batters,
+teams and velocity.
 }
